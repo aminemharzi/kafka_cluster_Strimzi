@@ -1,0 +1,68 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: akhq-config
+  namespace: kafka
+data:
+  application.yml: |
+    akhq:
+      server:
+        servlet:
+          context-path: /
+      connections:
+        my-cluster:
+          properties:
+            bootstrap.servers: "my-cluster-kafka-bootstrap:9092"
+      ui-options:
+        topic:
+          default-view: HIDE_INTERNAL
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: akhq
+  namespace: kafka
+  labels:
+    app: akhq
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: akhq
+  template:
+    metadata:
+      labels:
+        app: akhq
+    spec:
+      containers:
+        - name: akhq
+          image: tchiotludo/akhq:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: MICRONAUT_CONFIG_FILES
+              value: /app/application.yml
+          volumeMounts:
+            - name: akhq-config
+              mountPath: /app/application.yml
+              subPath: application.yml
+      volumes:
+        - name: akhq-config
+          configMap:
+            name: akhq-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: akhq
+  namespace: kafka
+spec:
+  type: ClusterIP
+  selector:
+    app: akhq
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
